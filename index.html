@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostEdit | Anonymize Evidence</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👻</text></svg>">
+    <style>
+        :root {
+            --primary: #00ff41; 
+            --bg: #0d0d0d;
+            --panel: #161616;
+            --text: #e0e0e0;
+        }
+        body {
+            font-family: 'Courier New', monospace;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .header { display: flex; align-items: center; gap: 15px; margin-bottom: 5px; }
+        .logo-svg { width: 40px; height: 40px; fill: var(--primary); filter: drop-shadow(0 0 5px var(--primary)); }
+        h1 { font-size: 1.8rem; margin: 0; letter-spacing: 2px; text-transform: uppercase; color: var(--primary); }
+        
+        .tagline { font-size: 0.8rem; color: #666; margin-bottom: 30px; cursor: pointer; text-decoration: underline; transition: 0.2s; }
+        .tagline:hover { color: var(--primary); }
+
+        .container {
+            background: var(--panel);
+            padding: 25px;
+            border: 1px solid #333;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            max-width: 90%;
+            width: 500px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .container::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #333;
+            margin-top: 10px;
+            display: none;
+            position: relative;
+            z-index: 5;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: none;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            text-align: left;
+            position: relative;
+            z-index: 5;
+        }
+        
+        /* FIX: Safely hide input without using display:none */
+        input[type="file"] { 
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0,0,0,0);
+            border: 0;
+        }
+
+        label.btn-upload {
+            background: #1a1a1a;
+            color: #888;
+            border: 1px dashed #444;
+            padding: 40px 20px;
+            display: block;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 1rem;
+            position: relative;
+            z-index: 5;
+        }
+        label.btn-upload:hover { border-color: var(--primary); color: var(--primary); background: #111; }
+
+        input[type="range"] { width: 100%; accent-color: var(--primary); background: #333; height: 4px; border-radius: 2px; }
+        .slider-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #aaa; margin-bottom: 5px; font-weight: bold; }
+
+        .btn-safe { background: var(--primary); color: black; font-weight: 800; border: none; padding: 15px; width: 100%; margin-top: 10px; cursor: pointer; text-transform: uppercase; font-family: 'Courier New', monospace; letter-spacing: 1px; transition: 0.2s; }
+        .btn-safe:hover { background: #fff; box-shadow: 0 0 15px var(--primary); }
+
+        .btn-reset { background: transparent; color: #888; border: 1px solid #444; padding: 10px; width: 100%; cursor: pointer; font-family: 'Courier New', monospace; transition: 0.2s; margin-top: 5px; }
+        .btn-reset:hover { color: #fff; border-color: #fff; }
+
+        .error-text { color: #ff3d00; font-size: 0.8rem; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <svg class="logo-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 5C13.66 5 15 6.34 15 8C15 9.66 13.66 11 12 11C10.34 11 9 9.66 9 8C9 6.34 10.34 5 12 5ZM12 19.2C9.5 19.2 7.29 17.92 6 15.98C6.03 13.99 10 12.9 12 12.9C13.99 12.9 17.97 13.99 18 15.98C16.71 17.92 14.5 19.2 12 19.2Z"/>
+        </svg>
+        <h1>GhostEdit</h1>
+    </div>
+    
+    <div class="container">
+        <label for="upload" class="btn-upload" id="uploadLabel">
+            <span id="uploadText">📁 DROP EVIDENCE HERE</span><br>
+            <span style="font-size:0.75rem; opacity:0.6; display:block; margin-top:10px;">(Only JPG or PNG supported)</span>
+        </label>
+        
+        <input type="file" id="upload" accept="image/jpeg, image/png, image/webp">
+        
+        <div id="errorBox" class="error-text">CRITICAL ERROR: Browser cannot decode this image format. If using an iPhone, ensure the photo is a JPG/PNG, not HEIC.</div>
+
+        <canvas id="canvas"></canvas>
+
+        <div class="controls" id="controls">
+            <div>
+                <div class="slider-label"><span>ANONYMITY BLUR</span> <span id="val-blur">0px</span></div>
+                <input type="range" id="blur" min="0" max="25" value="0" step="0.5">
+            </div>
+            <div>
+                <div class="slider-label"><span>CONTRAST</span> <span id="val-contrast">100%</span></div>
+                <input type="range" id="contrast" min="50" max="200" value="100">
+            </div>
+            <div>
+                <div class="slider-label"><span>BRIGHTNESS</span> <span id="val-brightness">100%</span></div>
+                <input type="range" id="brightness" min="50" max="150" value="100">
+            </div>
+
+            <button class="btn-safe" onclick="downloadSafe()">
+                🔒 SCRUB METADATA & SAVE
+            </button>
+            <button class="btn-reset" onclick="resetApp()">
+                [ CLEAR MEMORY ]
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const upload = document.getElementById('upload');
+        const uploadLabel = document.getElementById('uploadLabel');
+        const uploadText = document.getElementById('uploadText');
+        const errorBox = document.getElementById('errorBox');
+        
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const controls = document.getElementById('controls');
+        
+        let img = new Image();
+
+        // Robust Upload Handling
+        upload.addEventListener('change', (e) => {
+            errorBox.style.display = 'none'; // Clear old errors
+
+            if(e.target.files && e.target.files[0]) {
+                const file = e.target.files[0];
+                
+                // Show user the system is thinking
+                uploadText.innerText = "⏳ PROCESSING SECURELY...";
+                uploadLabel.style.borderColor = "var(--primary)";
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    img.src = event.target.result;
+                    
+                    img.onload = () => {
+                        const scale = Math.min(800 / img.width, 1);
+                        canvas.width = img.width * scale;
+                        canvas.height = img.height * scale;
+                        applyFilters();
+                        
+                        // Switch UI Layout
+                        uploadLabel.style.display = 'none';
+                        canvas.style.display = 'block';
+                        controls.style.display = 'grid';
+                    }
+
+                    // Catch format failures (like Apple HEIC)
+                    img.onerror = () => {
+                        errorBox.style.display = 'block';
+                        resetAppError();
+                    }
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        const inputs = document.querySelectorAll('input[type="range"]');
+        inputs.forEach(input => input.addEventListener('input', updateValues));
+
+        function updateValues(e) {
+            document.getElementById('val-' + e.target.id).innerText = e.target.value + (e.target.id === 'blur' ? 'px' : '%');
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const blur = document.getElementById('blur').value;
+            const contrast = document.getElementById('contrast').value;
+            const bright = document.getElementById('brightness').value;
+
+            ctx.filter = `blur(${blur}px) contrast(${contrast}%) brightness(${bright}%)`;
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        }
+
+        function downloadSafe() {
+            const randomID = Math.floor(Math.random() * 1000000);
+            const cleanName = `GE_SECURE_${randomID}.png`;
+            
+            const link = document.createElement('a');
+            link.download = cleanName;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function resetApp() {
+            upload.value = '';
+            document.getElementById('blur').value = 0;
+            document.getElementById('contrast').value = 100;
+            document.getElementById('brightness').value = 100;
+            
+            document.getElementById('val-blur').innerText = '0px';
+            document.getElementById('val-contrast').innerText = '100%';
+            document.getElementById('val-brightness').innerText = '100%';
+
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            
+            canvas.style.display = 'none';
+            controls.style.display = 'none';
+            
+            uploadLabel.style.display = 'block';
+            uploadText.innerText = "📁 DROP EVIDENCE HERE";
+            uploadLabel.style.borderColor = "#444";
+        }
+
+        // Silent reset that keeps the error message visible
+        function resetAppError() {
+            upload.value = '';
+            uploadText.innerText = "📁 DROP EVIDENCE HERE";
+            uploadLabel.style.borderColor = "#ff3d00";
+        }
+    </script>
+</body>
+</html>
